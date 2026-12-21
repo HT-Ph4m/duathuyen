@@ -2,6 +2,8 @@
 
 Mini game đua thuyền để bốc thăm ngẫu nhiên. Mỗi người chơi là một thuyền, ai về nhất là người thắng. Kết quả hoàn toàn ngẫu nhiên, ai cũng có cơ hội thắng ngang nhau.
 
+**Chơi online:** https://ht-ph4m.github.io/duathuyen/
+
 ## Cách chạy
 
 ### Cách 1: mở trực tiếp (đơn giản nhất)
