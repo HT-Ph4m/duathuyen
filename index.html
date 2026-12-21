@@ -19,8 +19,9 @@ button:focus-visible, textarea:focus-visible, input:focus-visible { outline: 3px
 .sub { margin: 0; color: var(--muted); }
 .label { font-weight: 600; display: block; margin-bottom: 6px; }
 
-#setup { min-height: 100%; display: grid; place-items: center; padding: 16px; background: url(assets/img/bank.png) center bottom / auto 60% repeat-x, linear-gradient(#bfe6f7, #e9f7fd 40%); }
-.panel { width: min(560px, 100%); background: var(--panel); border-radius: 16px; padding: 20px; display: grid; gap: 14px; box-shadow: 0 10px 40px #0005; }
+#setup { min-height: 100%; display: grid; grid-template-columns: minmax(0, 560px); justify-content: center; place-items: center; padding: 16px; background: linear-gradient(#5bbcef, #e6f6fd 55%, #47abe0 58%, #16578a); }
+#lobbyBg { position: fixed; inset: 0; }
+.panel { position: relative; width: min(560px, 100%); background: var(--panel); border-radius: 16px; padding: 20px; display: grid; gap: 14px; box-shadow: 0 10px 40px #0005; }
 h1 { margin: 0; font-size: 1.8rem; }
 .durs button { background: #e8edf5; color: var(--ink); min-width: 64px; }
 .durs button[aria-pressed="true"] { background: var(--blue); color: #fff; }
@@ -55,6 +56,7 @@ canvas { display: block; width: 100%; height: 100%; }
 </head>
 <body>
 <main id="setup">
+  <canvas id="lobbyBg" aria-hidden="true"></canvas>
   <div class="panel">
     <h1>🚣 Đua thuyền</h1>
     <p class="sub">Mỗi người một thuyền. Người về nhất được bốc ngẫu nhiên — ai cũng có cơ hội như nhau.</p>
@@ -237,12 +239,13 @@ $('#rand').onclick = () => {
   while (out.size < n) out.add(FAMILY[Math.floor(Math.random() * FAMILY.length)] + ' ' + GIVEN[Math.floor(Math.random() * GIVEN.length)]);
   setNames([...out]);
 };
-$('#go').onclick = () => { $('#setup').hidden = true; $('#race').hidden = false; newRace(parse(ta.value)); startMusic(); };
+$('#go').onclick = () => { stopLobby(); $('#setup').hidden = true; $('#race').hidden = false; newRace(parse(ta.value)); startMusic(); };
 refresh();
 
 // ---------- race ----------
 const W = 3400, H = 600, START = 240, FIN = 3040, TOP = 170, BOT = 560, BANK = 120;
-const cv = $('#cv'), ctx = cv.getContext('2d');
+const cv = $('#cv'), rctx = cv.getContext('2d');
+let ctx = rctx; // shared by the draw helpers; the race and lobby loops each point it at their own canvas
 let race = null, phase = 'setup', t0 = 0, pauseAt = 0, cam = 0, last = 0, raf = 0, celebrated = false, confetti = [];
 const elapsed = () => (phase === 'ready' ? 0 : ((pauseAt || performance.now()) - t0) / 1000);
 
@@ -284,7 +287,7 @@ document.addEventListener('visibilitychange', () => {
 $('#resume').onclick = () => { t0 += performance.now() - pauseAt; pauseAt = 0; ui(); };
 $('#restart').onclick = () => newRace(race.boats.map((b) => b.name));
 function toLobby() {
-  cancelAnimationFrame(raf); raf = 0; race = null; phase = 'setup'; stopMusic();
+  cancelAnimationFrame(raf); raf = 0; race = null; phase = 'setup'; stopMusic(); startLobby();
   $('#race').hidden = true; $('#setup').hidden = false; refresh();
 }
 $('#lobby').onclick = toLobby;
@@ -569,6 +572,7 @@ function drawConfetti(dt, ch, time) {
 
 function frame(ts) {
   raf = requestAnimationFrame(frame);
+  ctx = rctx;
   const dt = Math.min(0.05, (ts - (last || ts)) / 1000); last = ts;
   const dpr = Math.min(2, devicePixelRatio || 1), cw = cv.clientWidth, ch = cv.clientHeight;
   if (cv.width !== Math.round(cw * dpr) || cv.height !== Math.round(ch * dpr)) { cv.width = Math.round(cw * dpr); cv.height = Math.round(ch * dpr); }
@@ -602,6 +606,96 @@ function frame(ts) {
     if (celebrated && t >= win.T + 1.8) { phase = 'done'; showResults(); }
   }
 }
+
+// ---------- lobby background: animated cartoon river scene (Kenney CC0 layers + the race's dragon boats) ----------
+const lobbyCv = $('#lobbyBg'), lctx = lobbyCv.getContext('2d');
+const stillMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const LOBBY_BOATS = [
+  { i: 0, color: COLORS[0], phase: 0.0, speed: 0.045, depth: 0.7, offset: 0.1 },
+  { i: 5, color: COLORS[1], phase: 2.1, speed: 0.06, depth: 0.81, offset: 0.55 },
+  { i: 10, color: COLORS[5], phase: 4.2, speed: 0.052, depth: 0.93, offset: 0.3 },
+];
+const SCENERY = ['tree', 'tree-pine', 'tree-long', 'bush', 'tree', 'house', 'tree-pine', 'bush'];
+['bg-clouds', 'bg-mountains', 'bg-hills', 'tree', 'tree-pine', 'tree-long', 'house', 'bush'].forEach(img); // preload
+let lobbyRaf = 0;
+
+// Repeat an image horizontally across the screen, scrolled by `shift` px.
+function tile(im, y, h, shift, cw, alpha = 1) {
+  if (!ok(im)) return;
+  const w = (im.naturalWidth * h) / im.naturalHeight;
+  ctx.globalAlpha = alpha;
+  for (let x = -(((shift % w) + w) % w); x < cw; x += w) ctx.drawImage(im, x, y, w + 1, h);
+  ctx.globalAlpha = 1;
+}
+// Draw an image standing on (x, baseY) with the given height.
+function stand(im, x, baseY, h, flip = false) {
+  if (!ok(im)) return;
+  const w = (im.naturalWidth * h) / im.naturalHeight;
+  ctx.save(); ctx.translate(x, baseY); if (flip) ctx.scale(-1, 1);
+  ctx.drawImage(im, -w / 2, -h, w, h); ctx.restore();
+}
+
+function lobbyFrame(ts) {
+  if (!stillMotion) lobbyRaf = requestAnimationFrame(lobbyFrame);
+  ctx = lctx;
+  const dpr = Math.min(2, devicePixelRatio || 1), cw = lobbyCv.clientWidth, ch = lobbyCv.clientHeight, time = stillMotion ? 0 : ts / 1000;
+  if (lobbyCv.width !== Math.round(cw * dpr) || lobbyCv.height !== Math.round(ch * dpr)) { lobbyCv.width = Math.round(cw * dpr); lobbyCv.height = Math.round(ch * dpr); }
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const horizon = ch * 0.5, water = ch * 0.58;
+  // sky + sun
+  let g = ctx.createLinearGradient(0, 0, 0, water);
+  g.addColorStop(0, '#5bbcef'); g.addColorStop(1, '#e6f6fd');
+  ctx.fillStyle = g; ctx.fillRect(0, 0, cw, water);
+  const sx = cw * 0.82, sy = ch * 0.15, sr = Math.max(28, ch * 0.055);
+  g = ctx.createRadialGradient(sx, sy, sr * 0.5, sx, sy, sr * 3.5);
+  g.addColorStop(0, 'rgba(255,244,190,.9)'); g.addColorStop(1, 'rgba(255,244,190,0)');
+  ctx.fillStyle = g; ctx.fillRect(sx - sr * 4, sy - sr * 4, sr * 8, sr * 8);
+  ctx.fillStyle = '#fff7cf'; ctx.beginPath(); ctx.arc(sx, sy, sr, 0, 7); ctx.fill();
+  // drifting clouds, distant mountains, hills (parallax: farther = slower)
+  tile(img('bg-clouds'), -ch * 0.04, ch * 0.24, time * 10, cw, 0.9);
+  tile(img('bg-mountains'), horizon - ch * 0.26, ch * 0.28, 260 + time * 2, cw);
+  tile(img('bg-hills'), horizon - ch * 0.15, ch * 0.2, time * 4, cw);
+  // far bank with trees and houses
+  g = ctx.createLinearGradient(0, horizon, 0, water);
+  g.addColorStop(0, '#5cc76f'); g.addColorStop(1, '#2f9a55');
+  ctx.fillStyle = g; ctx.fillRect(0, horizon - 2, cw, water - horizon + 4);
+  const th = ch * 0.13;
+  for (let x = 10, k = 0; x < cw + 40; x += th * (0.45 + ((k * 37) % 5) * 0.08), k++) {
+    const kind = SCENERY[(k * 7919) % SCENERY.length], h = kind === 'house' ? th * 0.42 : kind === 'bush' ? th * 0.3 : th * (0.8 + ((k * 13) % 4) * 0.1);
+    stand(img(kind), x, water + 2, h, k % 2 === 1);
+  }
+  // river with ripples and sun glitter
+  g = ctx.createLinearGradient(0, water, 0, ch);
+  g.addColorStop(0, '#47abe0'); g.addColorStop(1, '#16578a');
+  ctx.fillStyle = g; ctx.fillRect(0, water, cw, ch - water);
+  ctx.fillStyle = '#d8c690'; ctx.fillRect(0, water - 2, cw, 4);
+  ctx.strokeStyle = 'rgba(255,255,255,.2)'; ctx.lineWidth = 2; ctx.beginPath();
+  for (let y = water + 18, r = 0; y < ch; y += Math.max(18, ch * 0.035), r++) {
+    const off = ((r * 37) % 60) + ((time * 14) % 60);
+    for (let x = -60 + off; x < cw; x += 60) { ctx.moveTo(x, y); ctx.quadraticCurveTo(x + 10, y - 4, x + 20, y); }
+  }
+  ctx.stroke();
+  ctx.fillStyle = 'rgba(255,250,215,.7)';
+  for (let k = 0; k < 14; k++) {
+    const y = water + 10 + k * ch * 0.02, w = sr * (1.6 - k * 0.08) * (0.6 + 0.4 * Math.abs(Math.sin(time * 2 + k)));
+    if (w > 0) ctx.fillRect(sx - w / 2 + Math.sin(time + k) * 6, y, w, 2);
+  }
+  // dragon boats crossing the river, looping
+  for (const b of LOBBY_BOATS) {
+    const s = ch * 0.085 * b.depth, span = cw + s * 3;
+    const x = (b.offset * span + time * b.speed * cw) % span, y = ch * b.depth + Math.sin(time * 3 + b.phase) * 2;
+    drawBoat(x, y, s, b, time, true, false);
+  }
+  // reeds framing the bottom corners
+  const bh = ch * 0.14;
+  stand(img('bush'), bh * 0.6, ch + bh * 0.25, bh);
+  stand(img('bush'), cw - bh * 0.6, ch + bh * 0.25, bh, true);
+}
+function startLobby() { if (!lobbyRaf) lobbyRaf = requestAnimationFrame(lobbyFrame); }
+function stopLobby() { cancelAnimationFrame(lobbyRaf); lobbyRaf = 0; }
+addEventListener('resize', () => stillMotion && !$('#setup').hidden && requestAnimationFrame(lobbyFrame));
+addEventListener('load', () => stillMotion && requestAnimationFrame(lobbyFrame)); // redraw once images are in
+startLobby();
 </script>
 </body>
 </html>

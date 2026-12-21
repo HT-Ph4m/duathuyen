@@ -17,7 +17,8 @@ Tất cả âm thanh và hình ảnh trong thư mục `assets/` đều miễn ph
 | File | Nguồn | Tác giả | Giấy phép | Chỉnh sửa |
 | --- | --- | --- | --- | --- |
 | `mp-*.png`, `fp-*.png`, `ma-*.png`, `fa-*.png` (khán giả, người chèo) | [Toon Characters 1](https://opengameart.org/content/toon-characters-1), tư thế `idle`, `cheer0`, `cheer1` | Kenney ([kenney.nl](https://www.kenney.nl)) | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | Đổi tên file |
-| `bank.png` (bờ sông, màn hình nhập tên) | [Background Elements Redux](https://opengameart.org/content/background-elements-redux), file `backgroundColorGrass` | Kenney ([kenney.nl](https://www.kenney.nl)) | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | Cắt lấy phần cảnh cây và cỏ |
+| `bank.png` (bờ sông lúc đua) | [Background Elements Redux](https://opengameart.org/content/background-elements-redux), file `backgroundColorGrass` | Kenney ([kenney.nl](https://www.kenney.nl)) | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | Cắt lấy phần cảnh cây và cỏ |
+| `bg-clouds.png`, `bg-mountains.png`, `bg-hills.png`, `tree*.png`, `house.png`, `bush.png` (cảnh nền màn hình nhập tên) | [Background Elements Redux](https://opengameart.org/content/background-elements-redux) | Kenney ([kenney.nl](https://www.kenney.nl)) | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | Đổi tên file |
 
 Thuyền rồng, mặt nước, vạch đích được vẽ bằng code trong `index.html`.
 
