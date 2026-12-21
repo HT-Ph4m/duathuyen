@@ -1,0 +1,5 @@
+# Original site bundle, downloaded for analysis only; not ours to publish
+.ref/
+# Local test output
+.tmp*/
+*.db
